@@ -1,19 +1,43 @@
+default:
+  image: python:3.9
+
+before_script:
+  - pip install poetry
+  - poetry install
+  - source `poetry env info --path`/bin/activate
+
 stages:
-  - build
   - test
+  - build
   - deploy
 
-build_job:
-  stage: build
-  script:
-    - echo "Сборка проекта"
-
-test_job:
+testing:
   stage: test
   script:
-    - echo "Запуск тестов"
+    - echo "This is the test stage"
+    - cd tests
+    - python3 -m unittest -v
+    - pytest --junitxml=report.xml
+  artifacts:
+    when: always
+    reports:
+      junit: /builds/USERNAME/python-devop/tests/report.xml
 
-deploy_job:
+
+building:
+  stage: build
+  needs: [testing]
+  script:
+    - echo "This is the build stage"
+    - poetry config repositories.gitlab https://mirror.yandex.ru/pypi/web/simple/
+    - echo "Repository gitlab configured ..."
+    - poetry build
+    - echo "Build done ..."
+    - poetry publish --repository gitlab -u YOURUSERNAME -p YOURTOKEN
+    - echo "Publishing done!"
+
+deploying:
   stage: deploy
+  needs: [building]
   script:
     - echo "Развертывание на сервере"
